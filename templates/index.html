@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <title>TCDD Bilet Takip Paneli</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; display: flex; justify-content: center; padding-top: 50px; background: #e2e8f0; }
+        .panel { background: white; padding: 30px; border-radius: 12px; box-shadow: 0 10px 15px -3px rgba(0,0,0,0.1); width: 320px; }
+        h2 { color: #1e293b; text-align: center; margin-bottom: 20px; }
+        input { width: 90%; padding: 12px; margin: 10px 0; border-radius: 8px; border: 1px solid #cbd5e1; outline: none;}
+        input:focus { border-color: #3b82f6; }
+        button { width: 100%; padding: 14px; margin-top: 15px; border-radius: 8px; background: #1a3a5c; color: white; border: none; font-weight: bold; font-size: 16px; cursor: pointer; transition: 0.3s; }
+        button:hover { background: #1e40af; }
+    </style>
+</head>
+<body>
+    <div class="panel">
+        <h2>🚄 Bilet Nöbetçisi</h2>
+        <input type="text" id="kalkis" placeholder="Kalkış (örn: Konya)">
+        <input type="text" id="varis" placeholder="Varış (örn: İzmit)">
+        <input type="date" id="tarih">
+        <input type="text" id="saat" placeholder="Sefer Saati (örn: 18:20)">
+        <button onclick="baslat()">Nöbeti Başlat</button>
+    </div>
+
+    <script>
+        function baslat() {
+            let veri = {
+                kalkis: document.getElementById('kalkis').value,
+                varis: document.getElementById('varis').value,
+                tarih: document.getElementById('tarih').value,
+                saat: document.getElementById('saat').value
+            };
+            
+            fetch('/baslat', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify(veri)
+            }).then(r => alert("Nöbet Başladı! Arka planda bilet aranıyor. Sen bilgisayarını kullanmaya devam edebilirsin."));
+        }
+    </script>
+</body>
+</html>
