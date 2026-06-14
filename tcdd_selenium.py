@@ -112,43 +112,63 @@ def bilet_takip_motoru(kalkis, varis, gun, saat):
             butun_saatler = driver.find_elements(By.XPATH, f"//*[normalize-space(text())='{saat}']")
             
             kart_acildi = False
+            tiklanan_saat_elementi = None 
+
             for su_anki_saat in butun_saatler:
-                # Ekranda gizli olan mobil elementleri es geç, sadece GERÇEK görüneni bul!
                 if su_anki_saat.is_displayed():
-                    # Üst mavi menünün altında kalmasın diye sayfayı tam ortala
                     driver.execute_script("arguments[0].scrollIntoView({block: 'center'});", su_anki_saat)
                     time.sleep(1.5)
-                    
-                    # 18:20'deki o engelleri delen meşhur JS Tıklaması:
                     driver.execute_script("arguments[0].click();", su_anki_saat)
                     print("✅ Ekranda görünen doğru bilet kartı başarıyla açıldı!")
                     kart_acildi = True
+                    tiklanan_saat_elementi = su_anki_saat
                     break
             
             if not kart_acildi:
                 raise Exception(f"Ekranda görünür durumda bir {saat} seferi bulunamadı!")
             
-            time.sleep(4) # Kartın aşağı doğru tamamen akması için bekleme süresi
+            time.sleep(4) # Kartın tamamen açılması için bekleme süresi
 
-            print("Adım 6: Sadece aktif ve görünür olan Ekonomi sınıfı kutusu taranıyor...")
+            print(f"Adım 6: SADECE {saat} seferinin Ekonomi sınıfı kutusu taranıyor...")
             kutu_metni = ""
             
-            # Sayfadaki bütün trenlerin ekonomi kutularını topla
-            ekonomi_kutulari = driver.find_elements(By.XPATH, "//*[normalize-space(.)='EKONOMİ']/ancestor::*[contains(@class, 'vagon') or contains(@class, 'box') or contains(@class, 'card')]")
-            
-            # Sadece bizim az önce tıkladığımız ve şu an ekranda GÖRÜNÜR olan kutuyu oku!
-            for kutu in ekonomi_kutulari:
-                if kutu.is_displayed():
-                    kutu_metni = kutu.text.strip().upper()
-                    print(f"🔍 Aktif Ekonomi Kutusundan Okunan Metin: '{kutu_metni.replace(chr(10), ' ')}'")
-                    break
+            try:
+                # 1. Tıkladığımız saati barındıran en büyük ANA KARTI buluyoruz
+                ana_kart = tiklanan_saat_elementi.find_element(By.XPATH, "./ancestor::div[contains(@class, 'card') or contains(@class, 'panel') or @class='list-item'][1]")
+                
+                # 2. Ana kartın İÇİNDEKİ TÜM YAZILARI büyük harfe çevirerek alıyoruz
+                tum_metin = ana_kart.text.strip().upper()
+                
+                # 3. Metnin içinde "EKONOMİ" kelimesini bulup, HEMEN SONRASINDAKİ kelimeyi çekiyoruz!
+                if "EKONOMİ" in tum_metin:
+                    # EKONOMİ kelimesinden sonrasını kesip al
+                    ekonomi_sonrasi = tum_metin.split("EKONOMİ")[1].strip()
+                    
+                    # İlk kelimeyi al (Bu ya "DOLU" olacak, ya da "₺1.285,00" gibi bir fiyat)
+                    kutu_metni = ekonomi_sonrasi.split()[0]
+                    print(f"🔍 Ekonomi Kutusunun Net Durumu: '{kutu_metni}'")
+                else:
+                    print("⚠️ Kartın içinde EKONOMİ yazısı bulunamadı! Alternatif tarama yapılıyor...")
+                    # Eğer TCDD yapısı değişirse B Planı: Sadece açık panellerin içine bak
+                    acik_paneller = driver.find_elements(By.XPATH, "//*[contains(@class, 'show') or contains(@class, 'active')]")
+                    for panel in acik_paneller:
+                        if panel.is_displayed() and "EKONOMİ" in panel.text.upper():
+                            kutu_metni = panel.text.upper().split("EKONOMİ")[1].strip().split()[0]
+                            print(f"🔍 B Planı ile Ekonomi Durumu: '{kutu_metni}'")
+                            break
+                    if not kutu_metni:
+                        kutu_metni = "HATA"
 
-            if not kutu_metni or len(kutu_metni) < 5:
-                 print("⚠️ Uyarı: Ekonomi kutusu içeriği boş döndü. Tekrar deneniyor...")
-                 time.sleep(5)
-                 kontrol_sayisi += 1
-                 continue
+            except Exception as e:
+                print(f"⚠️ Okuma sırasında hata: {e}")
+                kutu_metni = "HATA"
 
+            if kutu_metni == "HATA":
+                time.sleep(5)
+                kontrol_sayisi += 1
+                continue
+
+            # 4. KARAR AŞAMASI
             if "DOLU" in kutu_metni:
                 print("❌ EKONOMİ sınıfı hala DOLU.")
                 print("⏳ 30 saniye bekleniyor...")
@@ -160,7 +180,7 @@ def bilet_takip_motoru(kalkis, varis, gun, saat):
                 print("🎉 Bot görevini başarıyla tamamladı.")
                 break 
             else:
-                print("⚠️ Uyarı: Kutu belirsiz döndü. Tekrar deneniyor...")
+                print(f"⚠️ Uyarı: Kutu belirsiz döndü ({kutu_metni}). Tekrar deneniyor...")
                 time.sleep(5)
                 kontrol_sayisi += 1
 
@@ -171,4 +191,4 @@ def bilet_takip_motoru(kalkis, varis, gun, saat):
 
 if __name__ == "__main__":
     # Test etmek istersen doğrudan buradan da çalıştırabilirsin
-    bilet_takip_motoru("KONYA", "İZMİT", "22", "16:39")
+    bilet_takip_motoru("KONYA", "İZMİT", "16", "16:39")
